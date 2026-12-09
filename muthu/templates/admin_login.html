@@ -6,6 +6,7 @@
   <main class="login-panel"><p class="eyebrow"><span class="eyebrow-line"></span> Workshop management</p><h1>Welcome back.</h1><p class="login-intro">Sign in to manage bookings, services and workshop finances.</p>
   {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="notice notice-{{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="field-label" for="username">Username</label><input id="username" name="username" autocomplete="username" required autofocus><label class="field-label" for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required><button class="button button-dark login-submit" type="submit">Sign in <span aria-hidden="true">↗</span></button></form>
+  <a class="login-back" href="{{ url_for('admin.forgot_password') }}">Forgot your password?</a>
   <a class="login-back" href="{{ url_for('public.home') }}">← Return to customer website</a></main>
   <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
 </body>

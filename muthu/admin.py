@@ -2,9 +2,13 @@ import csv
 import io
 import os
 import re
+import secrets
+import smtplib
+import ssl
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from email.message import EmailMessage
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -29,11 +33,23 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func, or_, select
 
 from muthu import db
-from muthu.models import AdminUser, Booking, Expense, GalleryImage, Income, Service, SiteSetting
+from muthu.models import (
+    AdminPasswordReset,
+    AdminUser,
+    Booking,
+    Expense,
+    GalleryImage,
+    Income,
+    Service,
+    SiteSetting,
+)
 
 admin_bp = Blueprint("admin", __name__)
 VALID_STATUSES = {"pending", "confirmed", "completed", "cancelled"}
 MAX_SITE_IMAGE_SIZE = 5 * 1024 * 1024
+PASSWORD_RESET_CODE_TTL = timedelta(minutes=10)
+PASSWORD_RESET_RESEND_COOLDOWN = timedelta(minutes=1)
+PASSWORD_RESET_MAX_ATTEMPTS = 5
 
 
 def month_bounds(year, month):
@@ -107,6 +123,70 @@ def _make_report_table(rows, widths):
     return table
 
 
+def _utc_datetime(value):
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _send_admin_recovery_email(recipient, code):
+    host = current_app.config.get("SMTP_HOST", "").strip()
+    sender = current_app.config.get("SMTP_FROM_EMAIL", "").strip()
+    if not host or not sender:
+        raise RuntimeError(
+            "Set SMTP_HOST and SMTP_FROM_EMAIL to enable password recovery."
+        )
+
+    try:
+        port = int(current_app.config.get("SMTP_PORT", "587"))
+    except (TypeError, ValueError) as error:
+        raise RuntimeError("SMTP_PORT must be a valid port number.") from error
+
+    username = current_app.config.get("SMTP_USERNAME", "").strip()
+    password = current_app.config.get("SMTP_PASSWORD", "")
+    if bool(username) != bool(password):
+        raise RuntimeError("Set both SMTP_USERNAME and SMTP_PASSWORD, or leave both blank.")
+
+    message = EmailMessage()
+    message["Subject"] = "Muthu workshop admin password reset"
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(
+        f"Your password reset code is {code}. "
+        "It expires in 10 minutes. If you did not request this, ignore this email."
+    )
+
+    use_ssl = str(current_app.config.get("SMTP_USE_SSL", "0")).lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    context = ssl.create_default_context()
+    if use_ssl:
+        connection = smtplib.SMTP_SSL(host, port, timeout=10, context=context)
+    else:
+        connection = smtplib.SMTP(host, port, timeout=10)
+
+    with connection as client:
+        if not use_ssl:
+            client.ehlo()
+            client.starttls(context=context)
+            client.ehlo()
+        if username:
+            client.login(username, password)
+        client.send_message(message)
+
+
+def _password_recovery_target():
+    recovery_email = current_app.config.get("ADMIN_RECOVERY_EMAIL", "").strip()
+    if not recovery_email:
+        raise RuntimeError("Set ADMIN_RECOVERY_EMAIL to enable password recovery.")
+    admin_user = db.session.scalar(select(AdminUser).order_by(AdminUser.id).limit(1))
+    if admin_user is None:
+        raise RuntimeError("No admin account is available for password recovery.")
+    return admin_user, recovery_email
+
+
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
@@ -120,6 +200,116 @@ def login():
             return redirect(url_for("admin.overview"))
         flash("The username or password was not recognised.", "error")
     return render_template("admin_login.html")
+
+
+@admin_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect(url_for("admin.overview"))
+    if request.method == "GET":
+        return render_template("admin_forgot_password.html")
+
+    try:
+        admin_user, recovery_email = _password_recovery_target()
+    except RuntimeError as error:
+        current_app.logger.error("Admin password recovery is unavailable: %s", error)
+        flash("Password recovery is not configured. Contact the site owner.", "error")
+        return render_template("admin_forgot_password.html"), 503
+
+    now = datetime.now(timezone.utc)
+    reset = db.session.scalar(
+        select(AdminPasswordReset).where(
+            AdminPasswordReset.admin_user_id == admin_user.id
+        )
+    )
+    if reset and now - _utc_datetime(reset.last_sent_at) < PASSWORD_RESET_RESEND_COOLDOWN:
+        flash(
+            "A code was recently requested. Check the recovery inbox or wait before "
+            "trying again.",
+            "success",
+        )
+        return redirect(url_for("admin.reset_password"))
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    try:
+        _send_admin_recovery_email(recovery_email, code)
+    except (OSError, RuntimeError, ValueError, smtplib.SMTPException):
+        db.session.rollback()
+        current_app.logger.exception("Could not send the admin password recovery email")
+        flash(
+            "The recovery email could not be sent. Try again later or contact the "
+            "site owner.",
+            "error",
+        )
+        return render_template("admin_forgot_password.html"), 503
+
+    if reset is None:
+        reset = AdminPasswordReset(admin_user_id=admin_user.id)
+    reset.set_code(code)
+    reset.expires_at = now + PASSWORD_RESET_CODE_TTL
+    reset.attempts = 0
+    reset.last_sent_at = now
+    db.session.add(reset)
+    db.session.commit()
+    flash("A one-time code was sent to the configured recovery email.", "success")
+    return redirect(url_for("admin.reset_password"))
+
+
+@admin_bp.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    if current_user.is_authenticated:
+        return redirect(url_for("admin.overview"))
+    if request.method == "GET":
+        return render_template("admin_reset_password.html")
+
+    code = request.form.get("code", "").strip()
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+    if len(new_password) < 12 or len(new_password) > 128:
+        flash("The new password must be between 12 and 128 characters.", "error")
+        return render_template("admin_reset_password.html")
+    if new_password != confirm_password:
+        flash("The new passwords do not match.", "error")
+        return render_template("admin_reset_password.html")
+
+    admin_user = db.session.scalar(select(AdminUser).order_by(AdminUser.id).limit(1))
+    reset = None
+    if admin_user:
+        reset = db.session.scalar(
+            select(AdminPasswordReset).where(
+                AdminPasswordReset.admin_user_id == admin_user.id
+            )
+        )
+    now = datetime.now(timezone.utc)
+    if reset and _utc_datetime(reset.expires_at) <= now:
+        db.session.delete(reset)
+        db.session.commit()
+        reset = None
+
+    if (
+        admin_user is None
+        or reset is None
+        or reset.attempts >= PASSWORD_RESET_MAX_ATTEMPTS
+        or not re.fullmatch(r"\d{6}", code)
+        or not reset.check_code(code)
+    ):
+        if reset and reset.attempts < PASSWORD_RESET_MAX_ATTEMPTS:
+            reset.attempts += 1
+            db.session.commit()
+        flash(
+            "The code is invalid or expired. Request a new code and try again.",
+            "error",
+        )
+        return render_template("admin_reset_password.html")
+
+    admin_user.set_password(new_password)
+    db.session.delete(reset)
+    db.session.commit()
+    flash(
+        "Your admin password has been reset. Sign in with the new password.",
+        "success",
+    )
+    return redirect(url_for("admin.login"))
 
 
 @admin_bp.post("/logout")

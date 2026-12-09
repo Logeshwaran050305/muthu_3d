@@ -43,6 +43,13 @@ def create_app(test_config=None):
         BUSINESS_LOCATION=os.environ.get(
             "BUSINESS_LOCATION", "Vadamadhurai, Dindigul"
         ),
+        ADMIN_RECOVERY_EMAIL=os.environ.get("ADMIN_RECOVERY_EMAIL", "").strip(),
+        SMTP_HOST=os.environ.get("SMTP_HOST", "").strip(),
+        SMTP_PORT=os.environ.get("SMTP_PORT", "587"),
+        SMTP_USERNAME=os.environ.get("SMTP_USERNAME", "").strip(),
+        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
+        SMTP_FROM_EMAIL=os.environ.get("SMTP_FROM_EMAIL", "").strip(),
+        SMTP_USE_SSL=os.environ.get("SMTP_USE_SSL", "0"),
         BUSINESS_MAP_EMBED_URL=os.environ.get(
             "BUSINESS_MAP_EMBED_URL", DEFAULT_BUSINESS_MAP_EMBED_URL
         ),

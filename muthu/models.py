@@ -24,6 +24,26 @@ class AdminUser(UserMixin, db.Model):
         return check_password_hash(self.password_hash, password)
 
 
+class AdminPasswordReset(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    admin_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("admin_user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    code_hash = db.Column(db.String(255), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    last_sent_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+    def set_code(self, code):
+        self.code_hash = generate_password_hash(code)
+
+    def check_code(self, code):
+        return check_password_hash(self.code_hash, code)
+
+
 @login_manager.user_loader
 def load_user(user_id):
     try:

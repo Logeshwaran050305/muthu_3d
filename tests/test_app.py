@@ -3,10 +3,11 @@ import io
 import os
 import re
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
 
 from muthu import _normalize_database_url, create_app, db
-from muthu.models import AdminUser, Booking, Expense, Income, Service
+from muthu.models import AdminPasswordReset, AdminUser, Booking, Expense, Income, Service
 
 
 class DatabaseUrlTests(unittest.TestCase):
@@ -77,6 +78,150 @@ class WorkshopAppTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 302)
         return token
+
+    def csrf_token_for(self, path):
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        return re.search(
+            rb'name="csrf_token" value="([^"]+)"', response.data
+        ).group(1).decode()
+
+    def test_admin_can_reset_password_with_a_single_use_email_code(self):
+        self.app.config["ADMIN_RECOVERY_EMAIL"] = "owner@example.test"
+        sent_codes = []
+
+        with patch(
+            "muthu.admin._send_admin_recovery_email",
+            side_effect=lambda recipient, code: sent_codes.append((recipient, code)),
+        ) as send_email:
+            csrf = self.csrf_token_for("/admin/forgot-password")
+            response = self.client.post(
+                "/admin/forgot-password", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response.headers["Location"].endswith("/admin/reset-password"))
+
+            response = self.client.post(
+                "/admin/forgot-password", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 302)
+            send_email.assert_called_once()
+
+        recipient, code = sent_codes[0]
+        self.assertEqual(recipient, "owner@example.test")
+        self.assertRegex(code, r"^\d{6}$")
+        with self.app.app_context():
+            reset = db.session.query(AdminPasswordReset).one()
+            self.assertNotEqual(reset.code_hash, code)
+            self.assertTrue(reset.check_code(code))
+
+        csrf = self.csrf_token_for("/admin/reset-password")
+        response = self.client.post(
+            "/admin/reset-password",
+            data={
+                "csrf_token": csrf,
+                "code": code,
+                "new_password": "a-recovered-secure-password",
+                "confirm_password": "a-recovered-secure-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/admin/login"))
+        with self.app.app_context():
+            user = db.session.query(AdminUser).one()
+            self.assertTrue(user.check_password("a-recovered-secure-password"))
+            self.assertEqual(db.session.query(AdminPasswordReset).count(), 0)
+
+    def test_admin_password_recovery_rejects_expired_codes(self):
+        self.app.config["ADMIN_RECOVERY_EMAIL"] = "owner@example.test"
+        sent_codes = []
+        with patch(
+            "muthu.admin._send_admin_recovery_email",
+            side_effect=lambda recipient, code: sent_codes.append(code),
+        ):
+            csrf = self.csrf_token_for("/admin/forgot-password")
+            response = self.client.post(
+                "/admin/forgot-password", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 302)
+
+        with self.app.app_context():
+            reset = db.session.query(AdminPasswordReset).one()
+            reset.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            db.session.commit()
+
+        csrf = self.csrf_token_for("/admin/reset-password")
+        response = self.client.post(
+            "/admin/reset-password",
+            data={
+                "csrf_token": csrf,
+                "code": sent_codes[0],
+                "new_password": "a-recovered-secure-password",
+                "confirm_password": "a-recovered-secure-password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            user = db.session.query(AdminUser).one()
+            self.assertTrue(user.check_password("test-password"))
+            self.assertEqual(db.session.query(AdminPasswordReset).count(), 0)
+
+    def test_admin_password_recovery_locks_code_after_five_wrong_attempts(self):
+        self.app.config["ADMIN_RECOVERY_EMAIL"] = "owner@example.test"
+        sent_codes = []
+        with patch(
+            "muthu.admin._send_admin_recovery_email",
+            side_effect=lambda recipient, code: sent_codes.append(code),
+        ):
+            csrf = self.csrf_token_for("/admin/forgot-password")
+            response = self.client.post(
+                "/admin/forgot-password", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 302)
+
+        valid_code = sent_codes[0]
+        wrong_code = "000000" if valid_code != "000000" else "000001"
+        csrf = self.csrf_token_for("/admin/reset-password")
+        form_data = {
+            "csrf_token": csrf,
+            "code": wrong_code,
+            "new_password": "a-recovered-secure-password",
+            "confirm_password": "a-recovered-secure-password",
+        }
+        for _ in range(5):
+            response = self.client.post("/admin/reset-password", data=form_data)
+            self.assertEqual(response.status_code, 200)
+
+        form_data["code"] = valid_code
+        response = self.client.post("/admin/reset-password", data=form_data)
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            user = db.session.query(AdminUser).one()
+            self.assertTrue(user.check_password("test-password"))
+
+    def test_admin_password_recovery_requires_email_configuration(self):
+        self.app.config["ADMIN_RECOVERY_EMAIL"] = ""
+        response = self.client.get("/admin/login")
+        self.assertIn(b"Forgot your password?", response.data)
+        csrf = self.csrf_token_for("/admin/forgot-password")
+        response = self.client.post(
+            "/admin/forgot-password", data={"csrf_token": csrf}
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(b"Password recovery is not configured", response.data)
+
+    def test_admin_password_recovery_reports_missing_smtp_configuration(self):
+        self.app.config["ADMIN_RECOVERY_EMAIL"] = "owner@example.test"
+        self.app.config["SMTP_HOST"] = ""
+        self.app.config["SMTP_FROM_EMAIL"] = ""
+        csrf = self.csrf_token_for("/admin/forgot-password")
+        response = self.client.post(
+            "/admin/forgot-password", data={"csrf_token": csrf}
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(b"The recovery email could not be sent", response.data)
+        with self.app.app_context():
+            self.assertEqual(db.session.query(AdminPasswordReset).count(), 0)
 
     def test_booking_is_validated_and_gets_a_unique_reference(self):
         response = self.book()
