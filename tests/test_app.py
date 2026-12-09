@@ -5,8 +5,23 @@ import re
 import unittest
 from datetime import date, datetime, timedelta
 
-from muthu import create_app, db
+from muthu import _normalize_database_url, create_app, db
 from muthu.models import AdminUser, Booking, Expense, Income, Service
+
+
+class DatabaseUrlTests(unittest.TestCase):
+    def test_normalizes_render_postgres_urls_for_psycopg(self):
+        cases = (
+            ("postgres://db.example/app", "postgresql+psycopg://db.example/app"),
+            ("postgresql://db.example/app", "postgresql+psycopg://db.example/app"),
+            (
+                "postgresql+psycopg://db.example/app",
+                "postgresql+psycopg://db.example/app",
+            ),
+        )
+        for database_url, expected in cases:
+            with self.subTest(database_url=database_url):
+                self.assertEqual(_normalize_database_url(database_url), expected)
 
 
 class WorkshopAppTests(unittest.TestCase):

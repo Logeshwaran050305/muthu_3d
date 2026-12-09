@@ -25,8 +25,15 @@ login_manager.login_view = "admin.login"
 login_manager.login_message_category = "error"
 
 
+def _normalize_database_url(database_url):
+    for scheme in ("postgres://", "postgresql://"):
+        if database_url and database_url.startswith(scheme):
+            return "postgresql+psycopg://" + database_url[len(scheme):]
+    return database_url
+
+
 def create_app(test_config=None):
-    database_url = os.environ.get("DATABASE_URL")
+    database_url = _normalize_database_url(os.environ.get("DATABASE_URL"))
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY"),

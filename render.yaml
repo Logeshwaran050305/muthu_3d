@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: muthu-3d
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: waitress-serve --listen=0.0.0.0:$PORT app:app
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: muthu-3d-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FLASK_DEBUG
+        value: "0"
+
+databases:
+  - name: muthu-3d-db
+    databaseName: muthu_wheel_alignment
+    plan: free
+    region: singapore
