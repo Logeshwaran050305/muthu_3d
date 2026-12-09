@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% if section == 'overview' %}Overview{% elif section == 'bookings' %}Bookings{% elif section == 'services' %}Services{% elif section == 'income' %}Income{% elif section == 'expenses' %}Expenses{% elif section == 'reports' %}Monthly reports{% else %}Website settings{% endif %} | Muthu Workshop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body class="admin-page" data-section="{{ section }}">
+  <aside class="admin-sidebar" id="admin-sidebar">
+    <a class="brand admin-brand" href="{{ url_for('admin.overview') }}"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-copy"><strong>MUTHU</strong><small>WORKSHOP ADMIN</small></span></a>
+    <p class="sidebar-label">WORKSPACE</p>
+    <nav class="admin-nav" aria-label="Admin navigation">
+      <a class="{% if section == 'overview' %}active{% endif %}" href="{{ url_for('admin.overview') }}"><span class="nav-glyph">◫</span>Overview</a>
+      <a class="{% if section == 'bookings' %}active{% endif %}" href="{{ url_for('admin.bookings_page') }}"><span class="nav-glyph">▤</span>Bookings</a>
+      <a class="{% if section == 'services' %}active{% endif %}" href="{{ url_for('admin.services_page') }}"><span class="nav-glyph">◇</span>Services</a>
+      <a class="{% if section == 'income' %}active{% endif %}" href="{{ url_for('admin.income_page') }}"><span class="nav-glyph">↗</span>Income</a>
+      <a class="{% if section == 'expenses' %}active{% endif %}" href="{{ url_for('admin.expenses_page') }}"><span class="nav-glyph">↙</span>Expenses</a>
+      <a class="{% if section == 'reports' %}active{% endif %}" href="{{ url_for('admin.reports_page') }}"><span class="nav-glyph">▥</span>Monthly reports</a>
+    </nav>
+    <p class="sidebar-label sidebar-label-lower">PREFERENCES</p>
+    <nav class="admin-nav"><a class="{% if section == 'settings' %}active{% endif %}" href="{{ url_for('admin.settings_page') }}"><span class="nav-glyph">⚙</span>Website settings</a></nav>
+    <div class="sidebar-bottom"><a class="view-site" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View customer website <span>↗</span></a><form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="logout-button" type="submit"><span class="nav-glyph">↪</span>Log out</button></form><div class="admin-identity"><span class="identity-avatar">{{ current_user.username[:1]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>Administrator</small></span></div></div>
+  </aside>
+  <main class="admin-main">
+    <header class="admin-topbar"><button class="admin-menu-toggle" id="admin-menu-toggle" aria-label="Open admin navigation" aria-expanded="false">☰</button><span class="admin-breadcrumb">Muthu Workshop <span>/</span> {% if section == 'overview' %}Overview{% elif section == 'bookings' %}Bookings{% elif section == 'services' %}Services{% elif section == 'income' %}Income{% elif section == 'expenses' %}Expenses{% elif section == 'reports' %}Monthly reports{% else %}Website settings{% endif %}</span><a href="{{ url_for('public.home') }}" target="_blank" rel="noopener" class="topbar-site">Customer website ↗</a></header>
+    <div class="admin-content">
+      {% if section == 'overview' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">YOUR WORKSHOP, AT A GLANCE</p><h1>Overview</h1><p>Here’s how things are going today.</p></div><span class="date-chip">{{ now_date if now_date is defined else '' }}</span></div>
+      <div class="metric-grid">
+        <article class="metric-card"><span>Today's income</span><strong>₹{{ "%.2f"|format(today_income) }}</strong><small>From completed bookings</small></article>
+        <article class="metric-card"><span>Monthly income</span><strong>₹{{ "%.2f"|format(month_income) }}</strong><small>Received this month</small></article>
+        <article class="metric-card"><span>Monthly expenses</span><strong>₹{{ "%.2f"|format(month_expenses) }}</strong><small>Recorded this month</small></article>
+        <article class="metric-card metric-emphasis"><span>Monthly net profit</span><strong>₹{{ "%.2f"|format(net_profit) }}</strong><small>Income less expenses</small></article>
+      </div>
+      <div class="metric-grid metric-grid-secondary"><article class="metric-card compact-metric"><span>Pending bookings</span><strong>{{ pending_count }}</strong><a href="{{ url_for('admin.bookings_page') }}">Review bookings →</a></article><article class="metric-card compact-metric"><span>Completed bookings</span><strong>{{ completed_count }}</strong><a href="{{ url_for('admin.income_page') }}">See income →</a></article></div>
+      <section class="admin-panel"><div class="panel-heading"><div><h2>Recent bookings</h2><p>Latest appointments requested by customers</p></div><a class="panel-link" href="{{ url_for('admin.bookings_page') }}">All bookings ↗</a></div><div class="table-scroll"><table><thead><tr><th>BOOKING</th><th>CUSTOMER</th><th>SERVICE</th><th>APPOINTMENT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{% for item in bookings %}<tr><td class="booking-reference">{{ item.booking_id }}</td><td>{{ item.phone }}</td><td>{{ item.service.name }}</td><td>{{ item.booking_date.strftime('%d %b %Y') }} · {{ item.booking_time.strftime('%H:%M') }}</td><td>₹{{ "%.2f"|format(item.amount) }}</td><td><span class="status status-{{ item.status }}">{{ item.status }}</span></td></tr>{% else %}<tr><td class="empty-cell" colspan="6"><strong>No bookings yet</strong><span>New customer bookings will appear here.</span></td></tr>{% endfor %}</tbody></table></div></section>
+
+      {% elif section == 'bookings' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">APPOINTMENTS &amp; CUSTOMERS</p><h1>Bookings</h1><p>Search upcoming visits and update booking status.</p></div></div>
+      <section class="admin-panel"><div class="table-toolbar"><div class="booking-search"><label class="sr-only" for="booking-search">Search bookings</label><input id="booking-search" placeholder="Search ID, phone or service" type="search"></div><label class="sr-only" for="status-filter">Filter by status</label><select id="status-filter"><option value="">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><label class="sr-only" for="sort-filter">Sort bookings</label><select id="sort-filter"><option value="newest">Newest first</option><option value="date">Appointment date</option><option value="oldest">Oldest first</option></select></div><div class="table-scroll"><table><thead><tr><th>BOOKING ID</th><th>PHONE NUMBER</th><th>SERVICE</th><th>BOOKING DATE</th><th>TIME</th><th>AMOUNT (₹)</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id="bookings-body"><tr><td class="empty-cell" colspan="8">Loading bookings…</td></tr></tbody></table></div><p class="table-footnote">Confirm the final amount before completing a booking. Income is recorded once, on completion.</p></section>
+
+      {% elif section == 'services' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">WHAT CUSTOMERS CAN BOOK</p><h1>Services</h1><p>Manage the services, prices and availability shown on your website.</p></div><button class="button button-dark" id="open-service-form" type="button">Add a service <span aria-hidden="true">＋</span></button></div>
+      <section class="admin-panel expense-form-panel" id="service-form-panel" hidden>
+        <div class="panel-heading"><div><h2>Add a workshop service</h2><p>New services appear on your website and in the customer booking form.</p></div><button class="close-form" id="close-service-form" type="button" aria-label="Close service form">×</button></div>
+        <form id="service-form" class="admin-form">
+          <label>Service name<input name="name" required maxlength="120" placeholder="e.g. AC service"></label>
+          <label>Description<textarea name="description" rows="3" required maxlength="500" placeholder="Describe this service for customers"></textarea></label>
+          <label>Price (₹)<input name="price" type="number" min="0" step="0.01" value="0" required><small>Use 0 if you confirm the price after inspection.</small></label>
+          <label>Image URL (optional)<input id="new-service-image-url" name="image_url" type="text" maxlength="500" placeholder="Paste an HTTPS image URL"></label>
+          <label class="image-upload-label">Or upload a service photo<input id="new-service-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><small>PNG, JPG, WebP · up to 5 MB</small></label>
+          <label class="toggle-control"><input name="active" type="checkbox" checked><span></span><small>Show this service on the website</small></label>
+          <div class="form-message" id="service-form-message" role="status"></div>
+          <button class="button button-dark" type="submit">Add service <span aria-hidden="true">↗</span></button>
+        </form>
+      </section>
+      <section class="admin-panel service-image-manager-panel">
+        <div class="panel-heading"><div><h2>Booking service images</h2><p>Choose an image for each service. Uploaded photos apply immediately and appear on the website and booking page.</p></div></div>
+        <div class="service-image-manager">{% for item in services %}
+          <article class="service-image-card" data-service-id="{{ item.id }}">
+            <img class="service-image-preview" src="{{ item.image_url }}" alt="{{ item.name }} photo preview">
+            <div class="service-image-card-content">
+              <h3>{{ item.name }}</h3>
+              <label>Image URL<input class="service-image-url" type="text" maxlength="1000" value="{{ item.image_url }}" aria-label="Image URL for {{ item.name }}"></label>
+              <label class="image-upload-label">Or upload a photo<input class="service-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><small>PNG, JPG, WebP · up to 5 MB</small></label>
+              <button class="small-action save-service-image" type="button">Save image</button>
+              <span class="form-message service-image-message" role="status"></span>
+            </div>
+          </article>
+        {% endfor %}</div>
+      </section>
+      <section class="admin-panel"><div class="panel-heading"><div><h2>Workshop services</h2><p>Manage prices and which services customers can book.</p></div></div><div class="table-scroll"><table><thead><tr><th>SERVICE</th><th>DESCRIPTION</th><th>PRICE (₹)</th><th>WEBSITE</th><th></th></tr></thead><tbody>{% for item in services %}<tr data-service-id="{{ item.id }}"><td class="service-name-cell">{{ item.name }}</td><td class="service-description-cell">{{ item.description }}</td><td><input class="inline-price" type="number" min="0" step="0.01" value="{{ '%.2f'|format(item.base_price) }}" aria-label="Price for {{ item.name }}"></td><td><label class="toggle-control"><input class="service-active" type="checkbox" {% if item.active %}checked{% endif %} aria-label="Show {{ item.name }} on website"><span></span><small>{% if item.active %}Active{% else %}Hidden{% endif %}</small></label></td><td><button class="small-action save-service">Save</button></td></tr>{% endfor %}</tbody></table></div></section>
+
+      {% elif section == 'income' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">COMPLETED WORK, RECORDED</p><h1>Income</h1><p>Income is added automatically when you complete a booking.</p></div></div>
+      <section class="admin-panel"><div class="panel-heading"><div><h2>Income entries</h2><p>Each completed booking is recorded once.</p></div></div><div class="table-scroll"><table><thead><tr><th>RECEIVED</th><th>BOOKING ID</th><th>SERVICE</th><th>PHONE</th><th>AMOUNT</th></tr></thead><tbody>{% for item in bookings %}<tr><td>{{ item.received_at.strftime('%d %b %Y, %H:%M') }}</td><td class="booking-reference">{{ item.booking.booking_id }}</td><td>{{ item.booking.service.name }}</td><td>{{ item.booking.phone }}</td><td>₹{{ "%.2f"|format(item.amount) }}</td></tr>{% else %}<tr><td class="empty-cell" colspan="5"><strong>No income recorded yet</strong><span>Complete a booking to record its income.</span></td></tr>{% endfor %}</tbody></table></div></section>
+
+      {% elif section == 'expenses' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">KEEP THE BOOKS IN ORDER</p><h1>Expenses</h1><p>Add workshop expenses to keep monthly reports accurate.</p></div><button class="button button-dark" id="open-expense-form">Add an expense <span aria-hidden="true">＋</span></button></div>
+      <section class="admin-panel expense-form-panel" id="expense-form-panel" hidden><div class="panel-heading"><div><h2>New expense</h2><p>Enter the expense details below.</p></div><button class="close-form" id="close-expense-form" aria-label="Close expense form">×</button></div><form id="expense-form" class="admin-form"><label>Description<input name="description" required maxlength="200" placeholder="e.g. Workshop supplies"></label><label>Category<input name="category" required maxlength="80" placeholder="e.g. Supplies"></label><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Date<input name="date" type="date" required></label><div class="form-message" id="expense-message" role="status"></div><button class="button button-dark" type="submit">Save expense <span>↗</span></button></form></section>
+      <section class="admin-panel"><div class="panel-heading"><div><h2>Expense entries</h2><p>Most recent 100 records</p></div></div><div class="table-scroll"><table><thead><tr><th>DATE</th><th>DESCRIPTION</th><th>CATEGORY</th><th>AMOUNT</th></tr></thead><tbody>{% for item in bookings %}<tr><td>{{ item.expense_date.strftime('%d %b %Y') }}</td><td>{{ item.description }}</td><td>{{ item.category }}</td><td>₹{{ "%.2f"|format(item.amount) }}</td></tr>{% else %}<tr><td class="empty-cell" colspan="4"><strong>No expenses recorded</strong><span>Add an expense to include it in reports.</span></td></tr>{% endfor %}</tbody></table></div></section>
+
+      {% elif section == 'reports' %}
+      <div class="admin-page-heading"><div><p class="eyebrow">A CLEARER VIEW OF THE BUSINESS</p><h1>Monthly reports</h1><p>Completed-booking income follows the appointment month; expenses follow their recorded date.</p></div><div class="report-actions"><button class="button button-outline" id="print-report">Print <span aria-hidden="true">↗</span></button><a class="button button-dark" href="{{ url_for('admin.export_report_pdf', year=report_year, month=report_month) }}">Download PDF <span aria-hidden="true">↓</span></a></div></div>
+      <form class="report-filter" method="get"><label>Month<select name="month">{% for m in range(1,13) %}<option value="{{ m }}" {% if report_month == m %}selected{% endif %}>{{ ['January','February','March','April','May','June','July','August','September','October','November','December'][m-1] }}</option>{% endfor %}</select></label><label>Year<select name="year">{% for year in report_years %}<option value="{{ year }}" {% if report_year == year %}selected{% endif %}>{{ year }}</option>{% endfor %}</select></label><button class="button button-dark" type="submit">Apply filters <span>↗</span></button><a class="button button-outline" href="{{ url_for('admin.export_report_csv', year=report_year, month=report_month) }}">Export CSV <span>↓</span></a></form>
+      <div class="report-summary"><article><span>Monthly income</span><strong>₹{{ "%.2f"|format(report_income) }}</strong></article><article><span>Monthly expenses</span><strong>₹{{ "%.2f"|format(report_expenses) }}</strong></article><article><span>Net profit</span><strong>₹{{ "%.2f"|format(report_profit) }}</strong><small>Income less expenses</small></article></div>
+      <div class="chart-grid"><section class="admin-panel chart-panel"><div class="panel-heading"><div><h2>Daily booking value</h2><p>Non-cancelled bookings by appointment date</p></div></div><div class="chart-wrap"><canvas id="daily-chart" aria-label="Daily booking value chart"></canvas></div><p class="chart-empty" hidden>No bookings recorded for this month yet.</p></section><section class="admin-panel chart-panel"><div class="panel-heading"><div><h2>Booking value by service</h2><p>Entered booking amounts for the selected month</p></div></div><div class="chart-wrap chart-wrap-small"><canvas id="service-chart" aria-label="Booking value by service chart"></canvas></div><p class="chart-empty" hidden>No booking amounts recorded for this month yet.</p></section><section class="admin-panel chart-panel"><div class="panel-heading"><div><h2>Expenses by category</h2><p>Expenses grouped by category</p></div></div><div class="chart-wrap chart-wrap-small"><canvas id="category-chart" aria-label="Expenses by category bar chart"></canvas></div><p class="chart-empty" hidden>No expense categories recorded for this month yet.</p></section></div>
+      <section class="admin-panel comparison-panel"><div class="panel-heading"><div><h2>Monthly comparison</h2><p>Previous month compared with the selected month</p></div></div><div class="comparison-row"><div><span>Previous month</span><strong>₹{{ "%.2f"|format(report_data.comparison[0]) }}</strong></div><span class="comparison-arrow">→</span><div><span>Selected month</span><strong>₹{{ "%.2f"|format(report_data.comparison[1]) }}</strong></div></div></section>
+      <script id="report-data" type="application/json">{{ report_data|tojson }}</script>
+
+      {% else %}
+      <div class="admin-page-heading"><div><p class="eyebrow">KEEP YOUR DETAILS CURRENT</p><h1>Website settings</h1><p>Update customer-facing details and your admin login credentials.</p></div></div>
+      <section class="admin-panel settings-panel settings-wide-panel">
+        <div class="panel-heading"><div><h2>Customer website controls</h2><p>Changes to website copy are shown in English, Tamil, and Kannada.</p></div></div>
+        <form id="settings-form" class="settings-form">
+          <p class="settings-form-section">Brand and search</p>
+          <label>Business name<input name="business_name" required maxlength="100" value="{{ settings.business_name }}"></label>
+          <label>Tagline<input name="business_tagline" required maxlength="120" value="{{ settings.business_tagline }}"></label>
+          <label class="settings-wide-field">Logo image URL<input id="logo-url" name="logo_url" type="text" maxlength="1000" value="{{ settings.logo_url }}" placeholder="https://..."><small>Paste an HTTPS image URL, or upload a PNG, JPG, or WebP logo below. Leave blank for the text logo.</small></label>
+          <label>Upload logo<input id="logo-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><small>Maximum file size: 5 MB. Uploading applies the logo immediately.</small><span class="form-message" id="logo-upload-message" role="status"></span></label>
+          <div class="logo-preview-wrap" id="logo-preview-wrap" {% if not settings.logo_url %}hidden{% endif %}><img id="logo-preview" alt="Logo preview" {% if settings.logo_url %}src="{{ settings.logo_url }}"{% else %}hidden{% endif %}></div>
+          <label>Browser page title<input name="page_title" required maxlength="200" value="{{ settings.page_title }}"></label>
+          <label class="settings-wide-field">Search description<textarea name="meta_description" required maxlength="500" rows="2">{{ settings.meta_description }}</textarea></label>
+
+          <p class="settings-form-section">Homepage hero</p>
+          <label>Headline line 1<input name="hero_headline_first" required maxlength="200" value="{{ settings.hero_headline_first }}"></label>
+          <label>Headline line 2<input name="hero_headline_second" required maxlength="200" value="{{ settings.hero_headline_second }}"></label>
+          <label class="settings-wide-field">Description<textarea name="hero_description" required maxlength="800" rows="3">{{ settings.hero_description }}</textarea></label>
+          <label class="settings-wide-field">Hero image URL<input id="hero-image-url" name="hero_image_url" type="text" required maxlength="1000" value="{{ settings.hero_image_url }}"><small>Paste an HTTPS image URL or upload a PNG, JPG, or WebP image (maximum 5 MB).</small></label>
+          <label>Upload hero image (applies immediately)<input id="hero-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><small>Maximum file size: 5 MB. Refresh the customer website after upload.</small><span class="form-message" id="hero-image-message" role="status"></span></label>
+
+          <p class="settings-form-section">About and workshop gallery</p>
+          <label class="settings-wide-field">About description<textarea name="about_description" maxlength="1500" rows="3">{{ settings.about_description }}</textarea></label>
+          <div class="settings-wide-field gallery-editor">
+            <div class="gallery-editor-heading"><strong>Workshop gallery photos</strong><small>Add up to 12 images. Edit or remove photos, then save website details.</small></div>
+            <div id="gallery-image-list">
+              {% for image_url in settings.workshop_gallery %}
+              <div class="gallery-image-row">
+                <label>Image URL<input class="gallery-image-url" type="text" maxlength="1000" value="{{ image_url }}" required></label>
+                <label class="image-upload-label">Upload replacement<input class="gallery-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label>
+                <button class="small-action remove-gallery-image" type="button">Remove</button>
+                <span class="form-message gallery-image-message" role="status"></span>
+              </div>
+              {% endfor %}
+            </div>
+            <button class="small-action" id="add-gallery-image" type="button">＋ Add gallery image</button>
+          </div>
+
+          <p class="settings-form-section">Contact and social media</p>
+          <label>Business phone number<input name="business_phone" type="tel" required maxlength="30" value="{{ settings.business_phone|default('') }}"></label>
+          <label>Shop location<input name="business_location" required maxlength="200" value="{{ settings.business_location|default('') }}"></label>
+          <label class="settings-wide-field">Business hours<textarea name="business_hours" maxlength="1000" rows="3" placeholder="Monday–Saturday: 9:00 AM–6:00 PM">{{ settings.business_hours }}</textarea></label>
+          <label>Facebook URL<input name="social_facebook_url" type="url" maxlength="500" value="{{ settings.social_facebook_url }}"></label>
+          <label>Instagram URL<input name="social_instagram_url" type="url" maxlength="500" value="{{ settings.social_instagram_url }}"></label>
+          <label>YouTube URL<input name="social_youtube_url" type="url" maxlength="500" value="{{ settings.social_youtube_url }}"></label>
+          <label>WhatsApp URL<input name="social_whatsapp_url" type="url" maxlength="500" value="{{ settings.social_whatsapp_url }}"></label>
+          <label class="settings-wide-field">Google Maps embed URL<textarea name="business_map_embed_url" required maxlength="2000" rows="3">{{ settings.business_map_embed_url|default('') }}</textarea><small>Use the iframe URL from Google Maps → Share → Embed a map. Only Google Maps embed URLs are accepted.</small></label>
+          <label class="settings-wide-field">Google Maps directions URL<input name="business_map_directions_url" type="url" required maxlength="1000" value="{{ settings.business_map_directions_url|default('') }}"><small>Use a regular Google Maps directions link for the same shop pin.</small></label>
+          <div class="form-message" id="settings-message" role="status"></div>
+          <button class="button button-dark" type="submit">Save website details <span>↗</span></button>
+        </form>
+      </section>
+      <section class="admin-panel settings-panel"><div class="panel-heading"><div><h2>Admin login</h2><p>Enter your current password to change your username or password. Leave the new password blank to keep it unchanged.</p></div></div><form id="account-form" class="settings-form"><label>Username<input name="username" required maxlength="80" autocomplete="username" value="{{ current_user.username }}"></label><label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label><label>New password<input name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password"><small>Use at least 12 characters. Leave blank if you are only changing your username.</small></label><label>Confirm new password<input name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password"></label><div class="form-message" id="account-message" role="status"></div><button class="button button-dark" type="submit">Save admin login <span>↗</span></button></form></section>
+      {% endif %}
+    </div>
+  </main>
+  <div class="toast" id="admin-toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+</body>
+</html>

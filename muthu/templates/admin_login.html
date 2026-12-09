@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin sign in | Muthu</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}"></head>
+<body class="login-page">
+  <a class="brand login-brand" href="{{ url_for('public.home') }}"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-copy"><strong>MUTHU</strong><small>WORKSHOP ADMIN</small></span></a>
+  <main class="login-panel"><p class="eyebrow"><span class="eyebrow-line"></span> Workshop management</p><h1>Welcome back.</h1><p class="login-intro">Sign in to manage bookings, services and workshop finances.</p>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="notice notice-{{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endwith %}
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="field-label" for="username">Username</label><input id="username" name="username" autocomplete="username" required autofocus><label class="field-label" for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required><button class="button button-dark login-submit" type="submit">Sign in <span aria-hidden="true">↗</span></button></form>
+  <a class="login-back" href="{{ url_for('public.home') }}">← Return to customer website</a></main>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</body>
+</html>

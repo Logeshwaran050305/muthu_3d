@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Check the status of your Muthu 3D Wheel Alignment booking using your phone number.">
+  <title>Track your booking | {{ site_settings.get('business_name') or 'Muthu' }} {{ site_settings.get('business_tagline') or '3D Wheel Alignment' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body class="booking-page">
+  <header class="site-header booking-header">
+    <a class="brand" href="{{ url_for('public.home') }}">{% if site_settings.get('logo_url') %}<img class="brand-logo" src="{{ site_settings.get('logo_url') }}" alt="">{% else %}<span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>{% endif %}<span class="brand-copy"><strong>{{ site_settings.get('business_name') or 'MUTHU' }}</strong><small>{{ site_settings.get('business_tagline') or '3D WHEEL ALIGNMENT' }}</small></span></a>
+    <a class="text-link back-link" href="{{ url_for('public.home') }}">← Back to home</a>
+  </header>
+  <main class="tracking-layout">
+    <section class="tracking-intro">
+      <p class="eyebrow"><span class="eyebrow-line"></span> Your workshop visit</p>
+      <h1>Check your<br>booking status.</h1>
+      <p>Enter the phone number you used when booking. We’ll show your recent appointments and their latest status.</p>
+      <form class="tracking-form" id="tracking-form" novalidate>
+        <label class="field-label" for="tracking-phone">Phone number used for booking</label>
+        <input id="tracking-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="Enter your phone number" required>
+        <div class="form-message" id="tracking-message" role="status" aria-live="polite"></div>
+        <button class="button button-dark" type="submit"><span>Find my bookings</span><span aria-hidden="true">↗</span></button>
+      </form>
+      <p class="tracking-privacy">For privacy, results show your booking details only. If you need help, call the workshop.</p>
+    </section>
+    <section class="tracking-results-panel" aria-label="Your booking results">
+      <div class="tracking-results-heading"><p class="eyebrow">BOOKING LOOKUP</p><h2>Your appointments</h2></div>
+      <div class="tracking-results" id="tracking-results" aria-live="polite">
+        <div class="tracking-empty"><span aria-hidden="true">⌕</span><strong>Nothing to show just yet</strong><p>Enter your booking phone number to check your appointments.</p></div>
+      </div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</body>
+</html>

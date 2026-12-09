@@ -1,0 +1,210 @@
+{% macro bilingual(text, spoken='') -%}
+<span class="bilingual-label"><span>{{ text }}</span>{% if language == 'ta' and spoken %}<small
+    class="bilingual-pronunciation" lang="ta-Latn-IN">{{ spoken }}</small>{% endif %}</span>
+{%- endmacro %}
+<!doctype html>
+<html lang="{{ language_tag }}">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ site_settings.get('meta_description') or copy.meta_description }}">
+  <title>{{ site_settings.get('page_title') or 'Muthu 3D Wheel Alignment | Vadamadhurai' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+
+<body class="home-page">
+  {% set hero_image = site_settings.get('hero_image_url') or 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1800&q=88' %}
+  <video class="scroll-background-video" muted playsinline preload="auto" aria-hidden="true" tabindex="-1">
+    <source src="{{ url_for('public.background_video') }}" type="video/mp4">
+    <img src="{{ hero_image }}" alt="">
+  </video>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('public.home') }}"
+      aria-label="{{ site_settings.get('business_name') or 'Muthu 3D Wheel Alignment' }} home">
+      {% if site_settings.get('logo_url') %}<img class="brand-logo" src="{{ site_settings.get('logo_url') }}" alt="">{%
+      else %}<span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>{% endif %}
+      <span class="brand-copy"><strong>{{ site_settings.get('business_name') or 'MUTHU' }}</strong><small>{{
+          site_settings.get('business_tagline') or '3D WHEEL ALIGNMENT' }}</small></span>
+    </a>
+    <div class="language-switch language-switch-desktop" role="group" aria-label="Choose language">
+      <a href="{{ url_for('public.home', lang='en') }}" lang="en" {% if language=='en' %}aria-current="page" {% endif
+        %}>EN</a>
+      <a href="{{ url_for('public.home', lang='ta') }}" lang="ta" {% if language=='ta' %}aria-current="page" {% endif
+        %}>{{ bilingual('தமிழ்', 'Tamizh') }}</a>
+      <a href="{{ url_for('public.home', lang='kn') }}" lang="kn" {% if language=='kn' %}aria-current="page" {% endif
+        %}>ಕನ್ನಡ</a>
+    </div>
+    <label class="mobile-language-select"><span class="sr-only">Choose language</span>
+      <select id="mobile-language" aria-label="Choose language">
+        <option value="en" {% if language=='en' %}selected{% endif %}>English</option>
+        <option value="ta" {% if language=='ta' %}selected{% endif %}>தமிழ் (Tamizh)</option>
+        <option value="kn" {% if language=='kn' %}selected{% endif %}>ಕನ್ನಡ</option>
+      </select>
+    </label>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false"
+      aria-controls="primary-nav"><span></span><span></span></button>
+    <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+      <a href="#home">{{ bilingual(copy.nav_home, pronunciation.get('nav_home')) }}</a><a href="#services">{{
+        bilingual(copy.nav_services, pronunciation.get('nav_services')) }}</a><a href="#about">{{
+        bilingual(copy.nav_about, pronunciation.get('nav_about')) }}</a><a href="#contact">{{
+        bilingual(copy.nav_contact, pronunciation.get('nav_contact')) }}</a><a href="{{ url_for('public.track') }}">{{
+        bilingual(copy.nav_track, pronunciation.get('nav_track')) }}</a>
+      <a class="button button-dark nav-book" href="{{ url_for('public.book') }}">{{ bilingual(copy.nav_book,
+        pronunciation.get('nav_book')) }} <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+    {% set hero_first_custom = site_settings.get('hero_headline_first') %}
+    {% set hero_second_custom = site_settings.get('hero_headline_second') %}
+    {% set hero_description_custom = site_settings.get('hero_description') %}
+    <section class="hero section-shell" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> {{ bilingual(copy.hero_eyebrow,
+          pronunciation.get('hero_eyebrow')) }}</p>
+        <h1>{{ bilingual(hero_first_custom or copy.hero_headline_first, '' if hero_first_custom else
+          pronunciation.get('hero_headline_first')) }}<br><span>{{ bilingual(hero_second_custom or
+            copy.hero_headline_second, '' if hero_second_custom else pronunciation.get('hero_headline_second'))
+            }}</span></h1>
+        <p class="hero-description">{{ bilingual(hero_description_custom or copy.hero_description, '' if
+          hero_description_custom else pronunciation.get('hero_description')) }}</p>
+        <div class="hero-actions"><a class="button button-dark" href="{{ url_for('public.book') }}">{{
+            bilingual(copy.hero_book, pronunciation.get('hero_book')) }} <span aria-hidden="true">↗</span></a><a
+            class="text-link" href="#services">{{ bilingual(copy.hero_explore, pronunciation.get('hero_explore')) }}
+            <span aria-hidden="true">↓</span></a></div>
+        <div class="hero-location"><span class="location-dot" aria-hidden="true"></span><span>{{ location }}</span>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <span class="sr-only">{{ copy.hero_image_alt }}</span>
+        <div class="photo-caption"><span class="caption-rule"></span><span>{{ bilingual(copy.hero_caption,
+            pronunciation.get('hero_caption')) }}</span></div>
+        <span class="hero-index">01 <span>/ 05</span></span>
+      </div>
+    </section>
+
+    <section class="services-section section-shell" id="services">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> {{ bilingual(copy.services_eyebrow,
+            pronunciation.get('services_eyebrow')) }}</p>
+          <h2>{{ bilingual(copy.services_heading_first, pronunciation.get('services_heading_first')) }}<br>{{
+            bilingual(copy.services_heading_second, pronunciation.get('services_heading_second')) }}</h2>
+        </div>
+        <p>{{ bilingual(copy.services_description, pronunciation.get('services_description')) }}</p>
+      </div>
+      <div class="service-list">
+        {% for service in services %}
+        <article class="service-row {% if loop.index is odd %}service-row-reverse{% endif %}">
+          <a class="service-image" href="{{ url_for('public.book', service=service.service.slug) }}"
+            aria-label="{{ copy.service_book }}: {{ service.name }}">
+            <img src="{{ service.service.image_url }}" alt="{{ service.name }} · Muthu 3D Wheel Alignment"
+              loading="lazy">
+            <span class="image-number">0{{ loop.index }}</span>
+          </a>
+          <div class="service-copy">
+            <p class="eyebrow">{{ bilingual(copy.service_label, pronunciation.get('service_label')) }} 0{{ loop.index }}
+            </p>
+            <h3>{{ bilingual(service.name, service.pronunciation_name) }}</h3>
+            <p>{{ bilingual(service.description, service.pronunciation_description) }}</p>
+            <a class="text-link" href="{{ url_for('public.book', service=service.service.slug) }}">{{
+              bilingual(copy.service_book, pronunciation.get('service_book')) }} <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if site_settings.get('about_description') %}
+    <section class="about-section section-shell" id="about">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span> {{ bilingual(copy.workshop_eyebrow,
+          pronunciation.get('workshop_eyebrow')) }}</p>
+        <h2>{{ bilingual(copy.workshop_heading_first, pronunciation.get('workshop_heading_first')) }}<br>{{
+          bilingual(copy.workshop_heading_second, pronunciation.get('workshop_heading_second')) }}</h2>
+      </div>
+      <p>{{ site_settings.get('about_description') }}</p>
+    </section>
+    {% endif %}
+    {% if gallery_images %}
+    <section class="workshop-gallery" {% if not site_settings.get('about_description') %}id="about" {% endif %}
+      aria-label="Workshop photos">
+      <div class="workshop-gallery-header section-shell">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Workshop gallery</p>
+        <div class="workshop-gallery-actions">
+          <span class="workshop-gallery-count" id="workshop-gallery-count">1 / {{ gallery_images|length }}</span>
+          <div class="workshop-gallery-controls" role="group" aria-label="Workshop gallery controls">
+            <button class="workshop-gallery-button" type="button" data-gallery-direction="-1"
+              aria-label="Previous page"><span aria-hidden="true">←</span></button>
+            <button class="workshop-gallery-button" type="button" data-gallery-direction="1"
+              aria-label="Next page"><span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="workshop-book-stage section-shell">
+        <div class="workshop-gallery-track" id="workshop-gallery-track" role="region" tabindex="0"
+          aria-label="Workshop photo book. Swipe left or right to flip pages">
+          <div class="book-spine" aria-hidden="true"></div>
+          {% for image_url in gallery_images %}
+          <figure class="book-page {% if loop.first %}is-active{% endif %}" data-page-index="{{ loop.index0 }}">
+            <img src="{{ image_url }}" alt="Muthu workshop gallery photo {{ loop.index }}" loading="lazy">
+            <figcaption class="book-page-number">{{ "%02d"|format(loop.index) }}</figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="contact-section section-shell" id="contact">
+      <div class="contact-heading">
+        <p class="eyebrow"><span class="eyebrow-line"></span> {{ bilingual(copy.contact_eyebrow,
+          pronunciation.get('contact_eyebrow')) }}</p>
+        <h2>{{ bilingual(copy.contact_heading_first, pronunciation.get('contact_heading_first')) }}<br>{{
+          bilingual(copy.contact_heading_second, pronunciation.get('contact_heading_second')) }}</h2>
+        <p>{{ bilingual(copy.contact_description, pronunciation.get('contact_description')) }}</p>
+      </div>
+      <div class="contact-details">
+        <div class="contact-detail"><span class="detail-label">{{ bilingual(copy.contact_call,
+            pronunciation.get('contact_call')) }}</span><a href="tel:{{ phone|replace(' ', '')|replace('-', '') }}">{{
+            phone }}</a></div>
+        <div class="contact-detail"><span class="detail-label">{{ bilingual(copy.contact_location,
+            pronunciation.get('contact_location')) }}</span><span>{{ location }}</span></div>
+        {% if site_settings.get('business_hours') %}<div class="contact-detail"><span class="detail-label">{{
+            bilingual(copy.contact_hours, pronunciation.get('contact_hours')) }}</span><span class="business-hours">{{
+            site_settings.get('business_hours') }}</span></div>{% endif %}
+        <a class="button button-dark" href="{{ url_for('public.book') }}">{{ bilingual(copy.contact_book,
+          pronunciation.get('contact_book')) }} <span aria-hidden="true">↗</span></a>
+        {% set social_links = [('Facebook', site_settings.get('social_facebook_url')), ('Instagram',
+        site_settings.get('social_instagram_url')), ('YouTube', site_settings.get('social_youtube_url')), ('WhatsApp',
+        site_settings.get('social_whatsapp_url'))] %}
+        {% if site_settings.get('social_facebook_url') or site_settings.get('social_instagram_url') or
+        site_settings.get('social_youtube_url') or site_settings.get('social_whatsapp_url') %}<div class="social-links"
+          aria-label="{{ copy.social_media }}">{% for label, href in social_links if href %}<a href="{{ href }}"
+            target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</div>{% endif %}
+      </div>
+      <div class="contact-map">
+        <iframe src="{{ map_embed_url }}" title="Google Maps · Muthu 3D Wheel Alignment" loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        <a class="map-link" href="{{ map_directions_url }}" target="_blank" rel="noopener noreferrer">{{
+          bilingual(copy.map_directions, pronunciation.get('map_directions')) }} <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><a class="brand brand-footer" href="#home">{% if site_settings.get('logo_url') %}<img
+        class="brand-logo" src="{{ site_settings.get('logo_url') }}" alt="">{% else %}<span class="brand-mark"
+        aria-hidden="true"><span></span><span></span><span></span></span>{% endif %}<span class="brand-copy"><strong>{{
+          site_settings.get('business_name') or 'MUTHU' }}</strong><small>{{ site_settings.get('business_tagline') or
+          '3D WHEEL ALIGNMENT' }}</small></span></a><span>{{ bilingual(copy.footer_tagline,
+      pronunciation.get('footer_tagline')) }}</span><span>© {{ current_year }} {{ site_settings.get('business_name') or
+      'MUTHU' }} {{ site_settings.get('business_tagline') or '3D WHEEL ALIGNMENT' }}</span></footer>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</body>
+
+</html>

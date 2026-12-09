@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Book vehicle service at Muthu 3D Wheel Alignment in Vadamadhurai.">
+  <title>Book a service | {{ site_settings.get('business_name') or 'Muthu' }} {{ site_settings.get('business_tagline') or '3D Wheel Alignment' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body class="booking-page">
+  <header class="site-header booking-header">
+    <a class="brand" href="{{ url_for('public.home') }}">{% if site_settings.get('logo_url') %}<img class="brand-logo" src="{{ site_settings.get('logo_url') }}" alt="">{% else %}<span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>{% endif %}<span class="brand-copy"><strong>{{ site_settings.get('business_name') or 'MUTHU' }}</strong><small>{{ site_settings.get('business_tagline') or '3D WHEEL ALIGNMENT' }}</small></span></a>
+    <a class="text-link back-link" href="{{ url_for('public.home') }}">← Back to home</a>
+  </header>
+  <main class="booking-layout">
+    <aside class="booking-intro">
+      <p class="eyebrow"><span class="eyebrow-line"></span> A few details, then you're booked</p>
+      <h1>Make time<br>for good care.</h1>
+      <p>Tell us what your vehicle needs and when you'd like to visit. We'll get in touch to confirm your appointment.</p>
+      <div class="booking-help"><span class="help-icon" aria-hidden="true">↗</span><span>Need help choosing a service?<br><a href="tel:{{ phone|replace(' ', '')|replace('-', '') }}">{{ phone }}</a></span></div>
+      <div class="booking-image"><img id="booking-service-image" src="{{ selected_service.image_url if selected_service else 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1200&q=82' }}" alt="{{ selected_service.name ~ ' service photo' if selected_service else 'Wheel alignment equipment in an automotive workshop' }}"></div>
+    </aside>
+    <section class="booking-form-wrap" aria-label="Service booking form">
+      <div class="form-step"><span>01</span><span class="step-line"></span><span>Service booking</span></div>
+      <form id="booking-form" novalidate>
+        <div class="form-heading"><h2>Plan your visit</h2><p>Fields marked <span aria-hidden="true">*</span> are required.</p></div>
+        <label class="field-label" for="service">What do you need? <span>*</span></label>
+        <select id="service" name="service" required>
+          <option value="">Select a service</option>
+          {% for service in services %}<option value="{{ service.slug }}" data-image-url="{{ service.image_url }}" data-image-alt="{{ service.name }} service photo" {% if selected == service.slug %}selected{% endif %}>{{ service.name }}</option>{% endfor %}
+        </select><small class="field-error" data-error="service"></small>
+        <div class="form-grid">
+          <div><label class="field-label" for="date">Preferred date <span>*</span></label><input id="date" name="date" type="date" required><small class="field-error" data-error="date"></small></div>
+          <div><label class="field-label" for="time">Preferred time <span>*</span></label><select id="time" name="time" required><option value="">Choose a time</option><option value="09:00">9:00 am</option><option value="10:00">10:00 am</option><option value="11:00">11:00 am</option><option value="12:00">12:00 pm</option><option value="13:00">1:00 pm</option><option value="14:00">2:00 pm</option><option value="15:00">3:00 pm</option><option value="16:00">4:00 pm</option><option value="17:00">5:00 pm</option></select><small class="field-error" data-error="time"></small></div>
+        </div>
+        <label class="field-label" for="phone">Your phone number <span>*</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="The number we can reach you on" required><small class="field-error" data-error="phone"></small>
+        <div class="form-grid">
+          <div><label class="field-label" for="vehicle_model">Vehicle model <span class="optional">(optional)</span></label><input id="vehicle_model" name="vehicle_model" maxlength="120" placeholder="e.g. Hyundai i20"></div>
+          <div class="field-spacer" aria-hidden="true"></div>
+        </div>
+        <label class="field-label" for="notes">Anything we should know? <span class="optional">(optional)</span></label><textarea id="notes" name="notes" rows="3" maxlength="1000" placeholder="Add a note for the workshop"></textarea>
+        <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
+        <button class="button button-dark submit-booking" type="submit"><span>Request booking</span><span aria-hidden="true">↗</span></button>
+        <p class="form-privacy">Your phone number is only used to confirm your appointment.</p>
+      </form>
+      <section class="booking-success" id="booking-success" hidden aria-live="polite">
+        <span class="success-mark" aria-hidden="true">✓</span><p class="eyebrow">Request received</p><h2>We'll see you soon.</h2><p>Your booking request is in. Please keep this reference and we'll call to confirm your time.</p><div class="reference-box"><span>BOOKING REFERENCE</span><strong id="success-reference"></strong></div><a class="button button-dark" href="{{ url_for('public.home') }}">Back to home <span aria-hidden="true">↗</span></a>
+      </section>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</body>
+</html>
