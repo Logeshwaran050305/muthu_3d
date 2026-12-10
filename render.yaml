@@ -6,6 +6,7 @@ services:
     region: singapore
     branch: main
     buildCommand: pip install -r requirements.txt
+    preDeployCommand: python -c "from app import app; app.app_context().push()"
     startCommand: waitress-serve --listen=0.0.0.0:$PORT app:app
     healthCheckPath: /
     envVars:

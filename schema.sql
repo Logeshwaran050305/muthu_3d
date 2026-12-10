@@ -9,6 +9,18 @@ CREATE TABLE admin_user (
 	UNIQUE (username)
 );
 
+CREATE TABLE admin_password_reset (
+	id SERIAL NOT NULL,
+	admin_user_id INTEGER NOT NULL,
+	code_hash VARCHAR(255) NOT NULL,
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	attempts INTEGER NOT NULL,
+	last_sent_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	PRIMARY KEY (id),
+	UNIQUE (admin_user_id),
+	FOREIGN KEY(admin_user_id) REFERENCES admin_user (id) ON DELETE CASCADE
+);
+
 CREATE TABLE expense (
 	id SERIAL NOT NULL, 
 	description VARCHAR(200) NOT NULL, 
