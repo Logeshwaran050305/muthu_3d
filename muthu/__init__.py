@@ -50,6 +50,8 @@ def create_app(test_config=None):
         SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
         SMTP_FROM_EMAIL=os.environ.get("SMTP_FROM_EMAIL", "").strip(),
         SMTP_USE_SSL=os.environ.get("SMTP_USE_SSL", "0"),
+        RESEND_API_KEY=os.environ.get("RESEND_API_KEY", "").strip(),
+        BREVO_API_KEY=os.environ.get("BREVO_API_KEY", "").strip(),
         BUSINESS_MAP_EMBED_URL=os.environ.get(
             "BUSINESS_MAP_EMBED_URL", DEFAULT_BUSINESS_MAP_EMBED_URL
         ),

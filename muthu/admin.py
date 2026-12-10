@@ -1,10 +1,13 @@
 import csv
 import io
+import json
 import os
 import re
 import secrets
 import smtplib
 import ssl
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -129,12 +132,65 @@ def _utc_datetime(value):
     return value.astimezone(timezone.utc)
 
 
+def _post_json_email(url, headers, payload):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as response:
+            if response.status >= 400:
+                raise RuntimeError(f"Email API returned HTTP {response.status}.")
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Email API returned HTTP {error.code}.") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"Email API request failed: {error.reason}") from error
+
+
 def _send_admin_recovery_email(recipient, code):
-    host = current_app.config.get("SMTP_HOST", "").strip()
+    subject = "Muthu workshop admin password reset"
+    text_body = (
+        f"Your password reset code is {code}. "
+        "It expires in 10 minutes. If you did not request this, ignore this email."
+    )
     sender = current_app.config.get("SMTP_FROM_EMAIL", "").strip()
+
+    resend_api_key = current_app.config.get("RESEND_API_KEY", "").strip()
+    if resend_api_key:
+        _post_json_email(
+            "https://api.resend.com/emails",
+            {
+                "Authorization": f"Bearer {resend_api_key}",
+                "Content-Type": "application/json",
+            },
+            {
+                "from": sender or "Muthu Admin <onboarding@resend.dev>",
+                "to": [recipient],
+                "subject": subject,
+                "text": text_body,
+            },
+        )
+        return
+
+    brevo_api_key = current_app.config.get("BREVO_API_KEY", "").strip()
+    if brevo_api_key:
+        _post_json_email(
+            "https://api.brevo.com/v3/smtp/email",
+            {
+                "api-key": brevo_api_key,
+                "Content-Type": "application/json",
+            },
+            {
+                "sender": {"email": sender or recipient},
+                "to": [{"email": recipient}],
+                "subject": subject,
+                "textContent": text_body,
+            },
+        )
+        return
+
+    host = current_app.config.get("SMTP_HOST", "").strip()
     if not host or not sender:
         raise RuntimeError(
-            "Set SMTP_HOST and SMTP_FROM_EMAIL to enable password recovery."
+            "Set SMTP_HOST and SMTP_FROM_EMAIL (or RESEND_API_KEY / BREVO_API_KEY) to enable password recovery."
         )
 
     try:
@@ -148,13 +204,10 @@ def _send_admin_recovery_email(recipient, code):
         raise RuntimeError("Set both SMTP_USERNAME and SMTP_PASSWORD, or leave both blank.")
 
     message = EmailMessage()
-    message["Subject"] = "Muthu workshop admin password reset"
+    message["Subject"] = subject
     message["From"] = sender
     message["To"] = recipient
-    message.set_content(
-        f"Your password reset code is {code}. "
-        "It expires in 10 minutes. If you did not request this, ignore this email."
-    )
+    message.set_content(text_body)
 
     use_ssl = str(current_app.config.get("SMTP_USE_SSL", "0")).lower() in {
         "1",

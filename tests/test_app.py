@@ -864,6 +864,35 @@ class WorkshopAppTests(unittest.TestCase):
         self.assertIn('"category_labels": ["Workshop"]', report_html)
         self.assertIn('"category_values": [125.75]', report_html)
 
+    def test_admin_password_recovery_supports_resend_https_api(self):
+        from unittest.mock import MagicMock, patch
+
+        self.app.config.update(
+            ADMIN_RECOVERY_EMAIL="parthalogesh0@gmail.com",
+            RESEND_API_KEY="re_test_key",
+            SMTP_HOST="",
+            SMTP_FROM_EMAIL="",
+        )
+        csrf = self.csrf_token_for("/admin/forgot-password")
+
+        mock_response = MagicMock()
+        mock_response.status = 200
+        mock_response.__enter__.return_value = mock_response
+        mock_response.__exit__.return_value = False
+
+        with patch("urllib.request.urlopen", return_value=mock_response) as mock_urlopen:
+            response = self.client.post(
+                "/admin/forgot-password",
+                data={"csrf_token": csrf},
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/reset-password", response.headers["Location"])
+        mock_urlopen.assert_called_once()
+        request_obj = mock_urlopen.call_args[0][0]
+        self.assertEqual(request_obj.full_url, "https://api.resend.com/emails")
+
 
 if __name__ == "__main__":
     unittest.main()
